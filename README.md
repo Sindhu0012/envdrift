@@ -16,6 +16,15 @@
 
 ---
 
+## Try it in 60 seconds
+
+1. Open the live demo and click **▶ Load the demo project**.
+2. Look at **production**: score **33/100**. It has 2 missing keys, a typo (`DATABSE_URL`), a secret shared with staging, a weak secret and a localhost URL.
+3. In **4. Deploy gate**, click **Run check now**: **HTTP 422, deploy blocked**.
+4. In **3. Upload a .env**, choose **production**, click **Insert the fixed production .env (demo)** → **Preview** → **Fingerprint & upload**.
+5. Production is now **100/100** and the deploy gate returns **HTTP 200, ready to deploy**.
+6. Open DevTools → Network while uploading: the request contains only key names, fingerprints and flags, never a value.
+
 ## The problem
 
 Every app has a `.env` file per environment: development, staging and production. Over time these files **drift apart**:
@@ -77,6 +86,7 @@ Start at 100 and subtract per issue:
 - Each project has its own random **salt**, so the same value gives different fingerprints in different projects.
 - The server **rejects** any request containing a `value` field (zod `strictObject`) and any fingerprint that isn't exactly 64 hex characters. Even a buggy or malicious client can't store a plain secret.
 - Check it yourself: open DevTools → Network while uploading.
+- The API also sends security headers (Helmet: Content-Security-Policy, nosniff, ...) and rate-limits each IP to 300 requests per 15 minutes.
 
 ## Architecture
 
@@ -118,7 +128,7 @@ envdrift/
 ## Tech stack
 
 - **Frontend:** React 19, Vite, React Router, Web Crypto API, plain CSS
-- **Backend:** Node.js 22, Express 5, Mongoose 8, zod
+- **Backend:** Node.js 22, Express 5, Mongoose 8, zod, Helmet, express-rate-limit
 - **Database:** MongoDB Atlas
 - **Testing:** Jest, Supertest, mongodb-memory-server (server); Vitest (client)
 - **CI:** GitHub Actions
@@ -169,8 +179,8 @@ npm start       # Express serves the API and the built app on PORT
 ## Tests
 
 ```bash
-cd server && npm test   # 29 tests: drift engine + API (real MongoDB in memory)
-cd client && npm test   # parser, smell checks, fingerprints, snippets
+cd server && npm test   # 30 tests: drift engine + API (real MongoDB in memory)
+cd client && npm test   # 21 tests: parser, smell checks, fingerprints, snippets
 ```
 
 The server tests check, among other things, that a request containing a real `value` is rejected, that a plain password in the fingerprint field is rejected, and that the deploy gate returns 422 and then 200 after the fix.
@@ -182,12 +192,16 @@ The server tests check, among other things, that a request containing a real `va
 - **Manual paste:** no automatic sync from Vercel, Render or AWS yet.
 - **Secret detection is name-based** (`SECRET`, `KEY`, `TOKEN`, `PASSWORD`, `PRIVATE`). A secret with an unusual name won't get the shared-secret check.
 - **Parser:** multi-line values are not supported.
-- One contract per project, and no rate limiting.
+- One contract per project. Rate limiting is per IP and in memory (resets when the server restarts).
 
 ## How I used AI
 
 - **Code0 (required):** see [CODE0_LOG.md](CODE0_LOG.md) for the specific tasks, what I verified myself, and the outcome.
 - I also used a general AI assistant for planning and code drafts. I ran, tested and reviewed every part, and I can explain every file.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## Author
 

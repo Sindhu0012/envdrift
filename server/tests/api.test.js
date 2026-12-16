@@ -43,6 +43,12 @@ describe('health and routing', () => {
     expect(res.body).toEqual({ status: 'ok', database: 'connected' });
   });
 
+  test('responses include security headers', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['content-security-policy']).toContain("default-src 'self'");
+  });
+
   test('unknown routes return a JSON 404', async () => {
     const res = await request(app).get('/api/nope');
     expect(res.status).toBe(404);
