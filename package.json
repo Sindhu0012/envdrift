@@ -1,0 +1,15 @@
+{
+  "name": "envdrift",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Catch configuration drift between environments before deploy, without the server ever seeing a secret value.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm ci --prefix client && npm run build --prefix client && npm ci --omit=dev --prefix server",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server && npm test --prefix client"
+  },
+  "license": "MIT"
+}

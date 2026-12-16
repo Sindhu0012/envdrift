@@ -1,1 +1,194 @@
-# ScamRadar
+# 🛡️ EnvDrift
+
+**Catch configuration drift between environments before you deploy, without the server ever seeing a secret value.**
+
+![CI](https://github.com/Sindhu0012/envdrift/actions/workflows/ci.yml/badge.svg)
+
+**Live demo:** _add your Render link here_ · **Demo video:** _add link here_
+
+![EnvDrift project page: scores and drift matrix](docs/screenshots/project.png)
+
+<details><summary>Home page</summary>
+
+![EnvDrift home page](docs/screenshots/home.png)
+
+</details>
+
+---
+
+## The problem
+
+Every app has a `.env` file per environment: development, staging and production. Over time these files **drift apart**:
+
+- Someone adds `REDIS_URL` on their laptop and forgets production, so the next deploy crashes.
+- Production has `DATABSE_URL` (a typo) instead of `DATABASE_URL`.
+- Staging and production share the **same** `JWT_SECRET`, so a staging leak also exposes production.
+- Production's `API_BASE_URL` still points to `localhost`.
+
+Teams usually find these problems **after** the crash. EnvDrift finds them **before** the deploy.
+
+The hard part: comparing configs normally means sending your secrets somewhere. **EnvDrift never receives them.**
+
+## How it works
+
+1. **Contract:** paste your `.env.example`. Its keys are the keys every environment must have.
+2. **Upload:** paste an environment's `.env`. **In your browser**, EnvDrift parses it, runs safety checks, and turns every value into a fingerprint: `HMAC-SHA256(project salt, value)`. Only key names, fingerprints and yes/no flags are sent.
+3. **Compare:** the server compares fingerprints across environments and against the contract.
+4. **Gate:** CI calls `GET /api/projects/:id/check?env=production`. It returns **200** if production is safe, or **422** with the problems, which stops the deploy.
+
+## Features
+
+| Feature | What it catches |
+|---|---|
+| **Drift matrix** | Every key × every environment, colour-coded |
+| **Missing keys** | Required by the contract but not set |
+| **Typo detector** | `DATABSE_URL` → "Did you mean `DATABASE_URL`?" (Levenshtein edit distance ≤ 2) |
+| **Shared secrets** | Secret-looking keys with the **same** value in two environments (same fingerprint) |
+| **Localhost in production** | URLs pointing to `localhost`, `127.0.0.1`, `0.0.0.0` or `[::1]` (checked in the browser) |
+| **Weak secrets** | Placeholders like `changeme` or secrets shorter than 12 characters (checked in the browser) |
+| **Empty and undeclared keys** | Set but empty; present but not in the contract |
+| **Readiness score** | 0–100 per environment, with the reason for every point lost |
+| **Deploy gate API** | 200 / 422 endpoint + copy-paste `curl` and GitHub Actions step |
+| **One-click demo** | A realistic broken project to explore immediately |
+
+**Note:** different values across environments are **normal** (production should have its own database). EnvDrift only warns when **secrets** are identical.
+
+### Readiness score
+Start at 100 and subtract per issue:
+
+| Issue | Penalty | Blocks deploy? |
+|---|---|---|
+| Missing required key | −20 | ✅ |
+| Shared secret | −10 | ✅ |
+| Localhost in production | −10 | ✅ |
+| Weak secret | −5 | warning |
+| Empty value | −3 | ✅ if required |
+| Possible typo / undeclared key | −2 | warning |
+
+## Security model
+
+| Data | Where it goes |
+|---|---|
+| Real values | **Stay in your browser.** Cleared from the page after upload. |
+| Key names | Sent and stored |
+| Fingerprints (`HMAC-SHA256(salt, value)`) | Sent and stored |
+| Flags (`empty`, `weak`, `localhost`) | Sent and stored as true/false |
+
+- Each project has its own random **salt**, so the same value gives different fingerprints in different projects.
+- The server **rejects** any request containing a `value` field (zod `strictObject`) and any fingerprint that isn't exactly 64 hex characters. Even a buggy or malicious client can't store a plain secret.
+- Check it yourself: open DevTools → Network while uploading.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser [Browser - React]
+    A[Paste .env] --> B[parseEnv]
+    B --> C[smellCheck: empty / weak / localhost]
+    C --> D[HMAC-SHA256 with project salt]
+  end
+  D -- "key + fingerprint + flags only" --> E[Express API + zod validation]
+  E --> F[(MongoDB Atlas)]
+  E --> G[drift.js: contract, typos, shared secrets, score]
+  G --> H[Drift matrix + scores]
+  CI[CI pipeline] -- "GET /check?env=production" --> E
+  E -- "200 ready / 422 blocked" --> CI
+```
+
+```
+envdrift/
+├── client/                  React (Vite)
+│   └── src/
+│       ├── api/client.js    fetch wrapper + error handling
+│       ├── lib/             parseEnv, smell, fingerprint, buildSnapshot, demo, ciSnippet (+ tests)
+│       ├── components/      DriftMatrix, ScoreCards, SnapshotUploader, ContractEditor, ...
+│       └── pages/           ProjectsPage, ProjectPage
+├── server/                  Node.js + Express
+│   ├── src/
+│   │   ├── routes/          all endpoints
+│   │   ├── controllers/     request handling
+│   │   ├── services/        drift.js (pure logic), lookup.js
+│   │   ├── models/          Project, Environment, Snapshot (no value field)
+│   │   ├── validation/      zod schemas
+│   │   └── middleware/      validate, notFound, errorHandler
+│   └── tests/               Jest + Supertest + in-memory MongoDB
+└── .github/workflows/ci.yml
+```
+
+## Tech stack
+
+- **Frontend:** React 19, Vite, React Router, Web Crypto API, plain CSS
+- **Backend:** Node.js 22, Express 5, Mongoose 8, zod
+- **Database:** MongoDB Atlas
+- **Testing:** Jest, Supertest, mongodb-memory-server (server); Vitest (client)
+- **CI:** GitHub Actions
+
+## API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Server and database status |
+| GET / POST | `/api/projects` | List / create projects |
+| GET / DELETE | `/api/projects/:id` | Project with environments / delete everything |
+| PUT | `/api/projects/:id/contract` | Set required keys |
+| POST | `/api/projects/:id/environments` | Add an environment |
+| POST / GET | `/api/projects/:id/environments/:envId/snapshots` | Upload fingerprints / history (last 20) |
+| GET | `/api/projects/:id/drift` | Matrix, issues and scores |
+| GET | `/api/projects/:id/check?env=NAME` | **Deploy gate:** 200 ready, 422 blocked |
+
+Errors always look like `{ "error": "...", "details": [{ "field": "...", "message": "..." }] }` with the right status code (400, 404, 409, 413, 422, 500).
+
+## Setup
+
+**Requirements:** Node.js 22+, a MongoDB connection string (for example, a free MongoDB Atlas cluster).
+
+```bash
+git clone https://github.com/Sindhu0012/envdrift.git
+cd envdrift
+
+# Backend
+cd server
+npm install
+cp .env.example .env        # then put your MONGODB_URI in .env
+npm run dev                 # http://localhost:5000
+
+# Frontend (second terminal)
+cd client
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Open http://localhost:5173 and click **Load the demo project**.
+
+### Production build (one server for API + frontend)
+```bash
+npm run build   # builds the React app and installs server dependencies
+npm start       # Express serves the API and the built app on PORT
+```
+
+## Tests
+
+```bash
+cd server && npm test   # 29 tests: drift engine + API (real MongoDB in memory)
+cd client && npm test   # parser, smell checks, fingerprints, snippets
+```
+
+The server tests check, among other things, that a request containing a real `value` is rejected, that a plain password in the fingerprint field is rejected, and that the deploy gate returns 422 and then 200 after the fix.
+
+## Known limitations
+
+- **No login.** Anyone with a project's link can see its matrix (only fingerprints, never values). Real use needs authentication.
+- **Guessable values:** the server stores the salt, so a very short or common value could be brute-forced from its fingerprint. A stronger design would keep a team passphrase only in the browser.
+- **Manual paste:** no automatic sync from Vercel, Render or AWS yet.
+- **Secret detection is name-based** (`SECRET`, `KEY`, `TOKEN`, `PASSWORD`, `PRIVATE`). A secret with an unusual name won't get the shared-secret check.
+- **Parser:** multi-line values are not supported.
+- One contract per project, and no rate limiting.
+
+## How I used AI
+
+- **Code0 (required):** see [CODE0_LOG.md](CODE0_LOG.md) for the specific tasks, what I verified myself, and the outcome.
+- I also used a general AI assistant for planning and code drafts. I ran, tested and reviewed every part, and I can explain every file.
+
+## Author
+
+**Adepu Sindhu Sree**, B.Tech CSE, KG Reddy College of Engineering & Technology, Hyderabad · [GitHub](https://github.com/Sindhu0012)
