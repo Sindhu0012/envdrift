@@ -45,6 +45,15 @@ The hard part: comparing configs normally means sending your secrets somewhere. 
 3. **Compare:** the server compares fingerprints across environments and against the contract.
 4. **Gate:** CI calls `GET /api/projects/:id/check?env=production`. It returns **200** if production is safe, or **422** with the problems, which stops the deploy.
 
+## User workflows
+
+| Who | Workflow |
+|---|---|
+| **Team lead (one-time setup)** | Create a project → paste `.env.example` as the contract → add `development`, `staging`, `production` |
+| **Developer (before a release)** | Choose an environment → paste its `.env` → **Preview** (masked values + browser warnings) → **Fingerprint & upload** → read the score and drift matrix |
+| **Fixing problems** | Read the red cells (missing, typo, shared secret, localhost) → fix the real `.env` → upload again → score goes up |
+| **CI pipeline (every deploy)** | Call `GET /api/projects/:id/check?env=production` → **200** deploy continues, **422** deploy stops with the list of problems |
+
 ## Features
 
 | Feature | What it catches |
@@ -185,6 +194,15 @@ cd client && npm test   # 21 tests: parser, smell checks, fingerprints, snippets
 
 The server tests check, among other things, that a request containing a real `value` is rejected, that a plain password in the fingerprint field is rejected, and that the deploy gate returns 422 and then 200 after the fix.
 
+## Bugs found and fixed during development
+
+| Bug | Root cause | Fix |
+|---|---|---|
+| Server crashed on start: `querySrv EBADNAME _mongodb._tcp.<cluster>.mongodb.net` | `.env` still had the placeholder connection string, and the new Atlas string format has no `?...` part, so the database name wasn't added | Put the real Atlas string in `.env` and added `/envdrift` after `.mongodb.net/` |
+| API tests failed: "Missing required sub-document 'driver' in the client metadata document" | Mongoose 9 (MongoDB driver 7.x) handshake was rejected by the in-memory MongoDB 8.x test server | Pinned **Mongoose 8** and pinned the test database to **MongoDB 8.0.12** (the same line Atlas runs) |
+| API tests timed out before running | The in-memory MongoDB took more than 10 s to start on a slower laptop | Raised `launchTimeout` to 60 s and the Jest `testTimeout` to 30 s |
+| Production build could fail on the host | Hosts that set `NODE_ENV=production` skip devDependencies, so Vite would not be installed | Build script uses `npm ci --include=dev` for the client |
+
 ## Known limitations
 
 - **No login.** Anyone with a project's link can see its matrix (only fingerprints, never values). Real use needs authentication.
@@ -194,10 +212,21 @@ The server tests check, among other things, that a request containing a real `va
 - **Parser:** multi-line values are not supported.
 - One contract per project. Rate limiting is per IP and in memory (resets when the server restarts).
 
-## How I used AI
+## AI development experience (Code0)
 
-- **Code0 (required):** see [CODE0_LOG.md](CODE0_LOG.md) for the specific tasks, what I verified myself, and the outcome.
-- I also used a general AI assistant for planning and code drafts. I ran, tested and reviewed every part, and I can explain every file.
+I used the **Code0 VS Code extension** while building and reviewing EnvDrift. For each task I checked Code0's answer against the real code and the tests before accepting it.
+
+| # | Task | How Code0 helped | What I verified myself | Outcome |
+|---|---|---|---|---|
+| 1 | _fill in_ | | | |
+| 2 | _fill in_ | | | |
+| 3 | _fill in_ | | | |
+| 4 | _fill in_ | | | |
+| 5 | _fill in_ | | | |
+
+Full details for each task: [CODE0_LOG.md](CODE0_LOG.md).
+
+**Other AI tools:** I also used a general AI assistant for planning and code drafts. I ran, tested and reviewed every part, and I can explain every file.
 
 ## License
 
