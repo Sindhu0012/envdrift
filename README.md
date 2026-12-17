@@ -2,9 +2,20 @@
 
 **Catch configuration drift between environments before you deploy, without the server ever seeing a secret value.**
 
-![CI](https://github.com/Sindhu0012/envdrift/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/Sindhu0012/envdrift/actions/workflows/ci.yml/badge.svg)](https://github.com/Sindhu0012/envdrift/actions/workflows/ci.yml)
+![Node 22](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
+![MERN](https://img.shields.io/badge/stack-MERN-47A248?logo=mongodb&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-51%20passing-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Live demo:** _add your Render link here_ · **Demo video:** _add link here_
+**Live demo:** _link added after deployment_
+
+> **Highlights**
+> - 🔒 **Zero-knowledge comparison:** values are hashed (HMAC-SHA256) in the browser, and the API rejects any request that contains a real value.
+> - 🧭 **Drift matrix + readiness score** across development, staging and production.
+> - ✍️ **Typo detection** with edit distance: `DATABSE_URL` → "Did you mean `DATABASE_URL`?"
+> - 🚦 **Deploy gate API** for CI: **200** = safe to ship, **422** = blocked, with the reasons.
+> - ✅ **51 automated tests** (Jest, Supertest, Vitest) running in GitHub Actions on every push.
 
 ![EnvDrift project page: scores and drift matrix](docs/screenshots/project.png)
 
