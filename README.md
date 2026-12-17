@@ -214,19 +214,18 @@ The server tests check, among other things, that a request containing a real `va
 
 ## AI development experience (Code0)
 
-I used the **Code0 VS Code extension** while building and reviewing EnvDrift. For each task I checked Code0's answer against the real code and the tests before accepting it.
+I used the **Code0 (CodeZero) VS Code extension** while building and reviewing EnvDrift. For each task I checked what Code0 showed against the real code before trusting it.
 
 | # | Task | How Code0 helped | What I verified myself | Outcome |
 |---|---|---|---|---|
-| 1 | _fill in_ | | | |
-| 2 | _fill in_ | | | |
-| 3 | _fill in_ | | | |
-| 4 | _fill in_ | | | |
-| 5 | _fill in_ | | | |
+| 1 | Understand the `/check` request flow (Chat) | Explored the repo, read the route and controller, explained route → `checkDeploy` → `computeDrift` → 200/422 | Opened `routes/projects.js` (line 37) and `driftController.js` | Main path correct. It missed the `app.js` mount, id validation (400), unknown env (404) and `errorHandler.js`; I filled the gaps from the code |
+| 2 | Check repository state (Git Tree) | Showed no history and "10 uncommitted changes" | Found I had downloaded a ZIP (no Git history), so I cloned the repo with Git | Real commit history visible; I can commit and push from my second laptop |
+| 3 | Index the repository (Functions) | Reported the repo was not indexed; after adding it: 57 indexed, 9 features, Express detected | Folder counts match the code: 4 controllers, 3 middleware, 3 models | Learned that tracing and graph need an indexed Git repo, while chat can explore local files |
+| 4 | Check the architecture (Graph) | 14 nodes, 19 edges, client and server as separate clusters | The client only calls the server over HTTP (`fetch` in `api/client.js`), so no import edge is expected | Confirmed the layered server structure and a clean client/server split |
 
 Full details for each task: [CODE0_LOG.md](CODE0_LOG.md).
 
-**Other AI tools:** I also used a general AI assistant for planning and code drafts. I ran, tested and reviewed every part, and I can explain every file.
+**Other AI tools:** I chose the project idea and scope, and used a general AI assistant to help plan and draft code. I ran, tested, debugged and reviewed every part myself, and I can explain every file.
 
 ## License
 
