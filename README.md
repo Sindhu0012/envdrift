@@ -237,7 +237,7 @@ I used the **Code0 (CodeZero) VS Code extension** while building and reviewing E
 
 Full details for each task: [CODE0_LOG.md](CODE0_LOG.md).
 
-**Other AI tools:** I chose the project idea and scope, and used a general AI assistant to help plan and draft code. I ran, tested, debugged and reviewed every part myself, and I can explain every file.
+**Other AI tools:** I used a general AI assistant to help draft code. I ran, tested, debugged and reviewed every part myself, and I can explain every file.
 
 ## License
 
