@@ -8,7 +8,7 @@
 ![Tests](https://img.shields.io/badge/tests-51%20passing-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-**Live demo:** _link added after deployment_
+**Live demo:** **https://envdrift.onrender.com** (free plan: the first load can take up to a minute while the server wakes up)
 
 > **Highlights**
 > - 🔒 **Zero-knowledge comparison:** values are hashed (HMAC-SHA256) in the browser, and the API rejects any request that contains a real value.
@@ -29,7 +29,7 @@
 
 ## Try it in 60 seconds
 
-1. Open the live demo and click **▶ Load the demo project**.
+1. Open the [live demo](https://envdrift.onrender.com) and open **Demo: Shop API** (or click **▶ Load the demo project** for a fresh copy).
 2. Look at **production**: score **33/100**. It has 2 missing keys, a typo (`DATABSE_URL`), a secret shared with staging, a weak secret and a localhost URL.
 3. In **4. Deploy gate**, click **Run check now**: **HTTP 422, deploy blocked**.
 4. In **3. Upload a .env**, choose **production**, click **Insert the fixed production .env (demo)** → **Preview** → **Fingerprint & upload**.
@@ -222,6 +222,7 @@ The server tests check, among other things, that a request containing a real `va
 - **Secret detection is name-based** (`SECRET`, `KEY`, `TOKEN`, `PASSWORD`, `PRIVATE`). A secret with an unusual name won't get the shared-secret check.
 - **Parser:** multi-line values are not supported.
 - One contract per project. Rate limiting is per IP and in memory (resets when the server restarts).
+- **Dependencies:** the server pins Mongoose 8, because Mongoose 9 (MongoDB driver 7) failed the connection handshake with the MongoDB 8.0 test server during development. `npm audit` reports advisories in the MongoDB driver bundled with Mongoose 8; moving to Mongoose 9 after confirming compatibility is the next step.
 
 ## AI development experience (Code0)
 
